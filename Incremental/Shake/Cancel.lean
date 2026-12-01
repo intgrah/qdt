@@ -29,15 +29,15 @@ variable [BEq ℭ.Q] [Hashable ℭ.Q]
 @[specialize]
 def fetchCancel
     (persist : ∀ q', Memo hI hR tasks q' → m PUnit)
-    (ι₀ : ∀ i, ℭ.V i) (q₀ : ℭ.Q) :
-    StateT (Store hI hR tasks ι₀) m (Value tasks ι₀ q₀) := do
+    (ι₀ : ∀ i, ℭ.V i) : ∀ q₀ : ℭ.Q,
+    StateT (Store hI hR tasks ι₀) m (Value tasks ι₀ q₀) := fixAcc ℭ.wf fun q₀ recur => do
   (MonadCancel.checkpoint : m Unit)
   let (vcache, cache) ← get
   if let some ⟨(v, _), _⟩ := vcache.get? q₀ then return v
-  let fetchWithHash (q' : ℭ.Q) (_ : ℭ.rel q' q₀) :
+  let fetchWithHash (q' : ℭ.Q) (hq : ℭ.rel q' q₀) :
       StateT (Store hI hR tasks ι₀) m
         { vh : Value tasks ι₀ q' × H // vh.snd = (hR q') vh.fst.val } := do
-    let v ← fetchCancel persist ι₀ q'
+    let v ← recur q' hq
     let (vc, _) ← get
     match vc.get? q' with
     | some e => pure ⟨(v, e.val.snd), by
@@ -54,7 +54,7 @@ def fetchCancel
   match cache.get? q₀ with
   | some mm =>
     if hvin : verifyInputs hI ι₀ mm.inputDeps then do
-      match ← verifyDeps hI hR tasks ι₀ (fun q' _hq => fetchCancel persist ι₀ q') mm.queryDeps with
+      match ← verifyDeps hI hR tasks ι₀ recur mm.queryDeps with
       | some ⟨hdep⟩ =>
         let value : Value tasks ι₀ q₀ := ⟨mm.value, mm.invariant ι₀
           ((verifyInputs_spec hI ι₀ mm.inputDeps).mp hvin) hdep⟩
@@ -64,7 +64,6 @@ def fetchCancel
       | none => doRun
     else doRun
   | none => doRun
-termination_by ℭ.wf.wrap q₀
 
 end main
 
@@ -100,7 +99,8 @@ public def ShakeCancel
   inputs s := Input.get s.fst
   set i v := modify fun (j, c) => (Input.set j i v, c)
   build q store := do
-    let (j, oldCache) := store
+    let j := store.1
+    let oldCache := store.2
     let ι₀ := Input.get j
     let initStore : Shake.Store hI hR tasks ι₀ :=
       (DHashMap.emptyWithCapacity 1024, oldCache)

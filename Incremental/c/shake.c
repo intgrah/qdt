@@ -1,6 +1,5 @@
 #include <lean/lean.h>
 
-extern lean_object *lean_st_ref_take(lean_object *);
 extern lean_object *l_Std_DHashMap_Internal_Raw_u2080_get_x3f___redArg(
     lean_object *, lean_object *, lean_object *, lean_object *);
 extern lean_object *l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(
@@ -90,7 +89,7 @@ static lean_object *wrapped_input_cb(lean_object *beqI, lean_object *hashI,
     lean_inc_ref(hashI);
     lean_object *new_ds = l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(
         beqI, hashI, old_ds, i, h_box);
-    lean_st_ref_set(input_deps_ref, new_ds);
+    lean_st_ref_put(input_deps_ref, new_ds);
   }
 
   lean_dec(i);
@@ -165,7 +164,7 @@ static lean_object *shake_fetch_cb(lean_object *beqQ, lean_object *hashQ,
     lean_inc_ref(hashQ);
     lean_object *new_ds = l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(
         beqQ, hashQ, old_ds, key, lean_box_uint64(h));
-    lean_st_ref_set(deps_ref, new_ds);
+    lean_st_ref_put(deps_ref, new_ds);
   }
 
   lean_dec(key);
@@ -406,7 +405,7 @@ static lean_object *shake_fetch(lean_object *beqI, lean_object *hashI,
     lean_object *stack = lean_st_ref_take(stack_ref);
     lean_inc(key);
     stack = lean_array_push(stack, key);
-    lean_st_ref_set(stack_ref, stack);
+    lean_st_ref_put(stack_ref, stack);
   }
 
   lean_object *value;
@@ -457,7 +456,7 @@ static lean_object *shake_fetch(lean_object *beqI, lean_object *hashI,
       lean_object *new_started =
           l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(
               beqQ, hashQ, old_started, key, cached_memo);
-      lean_st_ref_set(started_ref, new_started);
+      lean_st_ref_put(started_ref, new_started);
 
       value = lean_ctor_get(cached_memo, 0);
       lean_inc(value);
@@ -508,7 +507,7 @@ recompute:;
     lean_object *new_started =
         l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(
             beqQ, hashQ, old_started, key, memo);
-    lean_st_ref_set(started_ref, new_started);
+    lean_st_ref_put(started_ref, new_started);
 
     lean_object *old_cache = lean_st_ref_take(cache_ref);
     lean_inc(key);
@@ -517,7 +516,7 @@ recompute:;
     lean_inc_ref(hashQ);
     lean_object *new_cache = l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(
         beqQ, hashQ, old_cache, key, memo);
-    lean_st_ref_set(cache_ref, new_cache);
+    lean_st_ref_put(cache_ref, new_cache);
 
     lean_dec(memo);
   }
@@ -527,7 +526,7 @@ done:
   {
     lean_object *stack = lean_st_ref_take(stack_ref);
     stack = lean_array_pop(stack);
-    lean_st_ref_set(stack_ref, stack);
+    lean_st_ref_put(stack_ref, stack);
   }
 
   return value;

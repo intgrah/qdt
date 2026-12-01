@@ -421,11 +421,11 @@ def run (ι₀ : ∀ i, ℭ.V i) (q₀ : ℭ.Q)
     have hin_trace' : result.snd.ins =
         ((FM.evalTrace_inputs ι₀ (compute tasks ι₀) (tasksTree ℭ tasks q₀)).map
           fun p => ⟨⟨p.i⟩, hI p.i p.v⟩).toArray := by
-      simpa only [initState, Array.empty_append] using hin_trace
+      simpa only [initState, tasksTree, Array.empty_append] using hin_trace
     have hdep_trace' : result.snd.queryDeps =
         pushAll hR (FM.evalTrace_deps ι₀ (compute tasks ι₀) (tasksTree ℭ tasks q₀))
           (#[] : Array (QueryDepHash ℭ q₀ H)) := by
-      simpa only [initState] using hdep_trace
+      simpa only [initState, tasksTree] using hdep_trace
     let memo : Memo hI hR tasks q₀ :=
       { value := result.fst
         inputDeps := result.snd.ins

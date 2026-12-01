@@ -1,6 +1,5 @@
 #include <lean/lean.h>
 
-extern lean_object *lean_st_ref_take(lean_object *);
 extern lean_object *l_Std_DHashMap_Internal_Raw_u2080_get_x3f___redArg(
     lean_object *, lean_object *, lean_object *, lean_object *);
 extern lean_object *l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(
@@ -67,7 +66,7 @@ static lean_object *wrapped_input_cb(
   lean_object *old = lean_st_ref_take(input_deps_ref);
   lean_inc(i);
   lean_object *new_arr = lean_array_push(old, i);
-  lean_st_ref_set(input_deps_ref, new_arr);
+  lean_st_ref_put(input_deps_ref, new_arr);
   lean_dec(input_deps_ref);
 
   lean_object *v = lean_apply_1(input_fn, i);
@@ -102,7 +101,7 @@ static lean_object *salsa_fetch_cb(lean_object *beqI, lean_object *hashI,
     lean_object *old = lean_st_ref_take(deps_ref);
     lean_inc(key);
     lean_object *new_arr = lean_array_push(old, key);
-    lean_st_ref_set(deps_ref, new_arr);
+    lean_st_ref_put(deps_ref, new_arr);
 
     lean_dec(key);
     ret = lean_alloc_ctor(1, 1, 0);
@@ -264,7 +263,7 @@ static lean_object *salsa_fetch(lean_object *beqI, lean_object *hashI,
     lean_inc_ref(hashQ);
     lean_object *new_stack = l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(
         beqQ, hashQ, old_stack, key, lean_box(0));
-    lean_st_ref_set(stack_ref, new_stack);
+    lean_st_ref_put(stack_ref, new_stack);
   }
 
   int had_memo = 0;
@@ -319,7 +318,7 @@ static lean_object *salsa_fetch(lean_object *beqI, lean_object *hashI,
       lean_object *new_memos =
           l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(
               beqQ, hashQ, old_memos, key, new_memo);
-      lean_st_ref_set(memos_ref, new_memos);
+      lean_st_ref_put(memos_ref, new_memos);
 
       lean_object *r = lean_alloc_ctor(1, 1, 0);
       lean_ctor_set(r, 0, value);
@@ -431,7 +430,7 @@ static lean_object *salsa_fetch(lean_object *beqI, lean_object *hashI,
     lean_inc_ref(hashQ);
     lean_object *new_memos = l_Std_DHashMap_Internal_Raw_u2080_insert___redArg(
         beqQ, hashQ, old_memos, key, new_memo);
-    lean_st_ref_set(memos_ref, new_memos);
+    lean_st_ref_put(memos_ref, new_memos);
 
     lean_object *r = lean_alloc_ctor(1, 1, 0);
     lean_ctor_set(r, 0, value);

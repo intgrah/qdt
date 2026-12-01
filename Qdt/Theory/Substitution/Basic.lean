@@ -156,7 +156,10 @@ theorem Subst.ren_comp_up {l m n} (σ : Subst l m) (ξ : Ren m n) :
   funext ⟨i, _⟩
   cases i with
   | zero => rfl
-  | succ _ => simp only [up, cons, Function.comp_apply, ← Tm.comp_ren, Ren.shift_comp]
+  | succ j =>
+    change ((σ ⟨j, by omega⟩).ren ξ).ren Ren.shift =
+      ((σ ⟨j, by omega⟩).ren Ren.shift).ren ξ.up
+    simp only [← Tm.comp_ren, Ren.shift_comp]
 
 mutual
 
@@ -186,9 +189,10 @@ theorem Subst.up_comp {l m n} (σ : Subst l m) (τ : Subst m n) :
   funext ⟨i, _⟩
   cases i with
   | zero => rfl
-  | succ _ =>
-    simp only [Subst.up, Subst.cons, Subst.comp, Function.comp_apply,
-      Tm.subst_ren, Tm.ren_subst]
+  | succ j =>
+    change ((σ ⟨j, by omega⟩).subst τ).ren Ren.shift =
+      ((σ ⟨j, by omega⟩).ren Ren.shift).subst τ.up
+    rw [Tm.subst_ren, Tm.ren_subst]
     rfl
 
 mutual
@@ -271,8 +275,8 @@ theorem Subst.beta_comp_up {m n} (a : Tm m) (σ : Subst m n) :
   cases i with
   | zero => rfl
   | succ j =>
-    simp only [comp, beta, cons, id, up, Function.comp_apply, Tm.ren_subst]
-    exact (Tm.subst_id (σ ⟨j, by omega⟩)).symm
+    change σ ⟨j, by omega⟩ = ((σ ⟨j, by omega⟩).ren Ren.shift).subst (beta (a.subst σ))
+    rw [Tm.ren_subst, beta_comp_shift, Tm.subst_id]
 
 theorem Ty.beta_comp_up {m n} (A : Ty (m + 1)) (a : Tm m) (σ : Subst m n) :
     (A.subst (Subst.beta a)).subst σ = (A.subst σ.up).subst (Subst.beta (a.subst σ)) := by
@@ -295,7 +299,7 @@ theorem Subst.beta_up_comp_beta {n} (a : Tm n) (b : Tm n) :
   | succ j =>
     cases j with
     | zero =>
-      simp only [Subst.comp, Function.comp_apply, Subst.up, Subst.cons]
+      change (a.ren Ren.shift).subst (beta b) = a
       rw [Tm.ren_eq_subst_var]
       exact Tm.shift_beta a b
     | succ _ => rfl

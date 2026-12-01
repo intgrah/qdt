@@ -1,5 +1,6 @@
 module
 
+public import Lean.Data.Position
 public import Qdt.Incremental.Rules
 
 @[expose] public section

@@ -121,10 +121,24 @@ instance {ℭ : BuildConfig} [DecidableEq ℭ.I] : Input ℭ (∀ i, ℭ.V i) wh
 def Tasks (ℭ : BuildConfig) : Type 1 :=
   ∀ q₀, Task ℭ q₀ (ℭ.R q₀)
 
+@[inline] def fixAcc {α : Sort u} {C : α → Sort v} {r : α → α → Prop}
+    (wf : WellFounded r) (step : ∀ x, (∀ y, r y x → C y) → C x) (x : α) : C x :=
+  Acc.rec (motive := fun x _ => C x) (fun x _ recur => step x recur) (wf.apply x)
+
+theorem fixAcc_eq {α : Sort u} {C : α → Sort v} {r : α → α → Prop}
+    (wf : WellFounded r) (step : ∀ x, (∀ y, r y x → C y) → C x) (x : α) :
+    fixAcc wf step x = step x (fun y _ => fixAcc wf step y) := by
+  unfold fixAcc
+  cases wf.apply x
+  rfl
+
 def compute {ℭ : BuildConfig} (tasks : Tasks ℭ)
-    (ι : ∀ i, ℭ.V i) (q : ℭ.Q) : ℭ.R q :=
-  (tasks q).fn Id ι (fun q' _ => compute tasks ι q')
-termination_by ℭ.wf.wrap q
+    (ι : ∀ i, ℭ.V i) : ∀ q : ℭ.Q, ℭ.R q :=
+  fixAcc ℭ.wf fun q recur => (tasks q).fn Id ι recur
+
+theorem compute_eq {ℭ : BuildConfig} (tasks : Tasks ℭ) (ι : ∀ i, ℭ.V i) (q : ℭ.Q) :
+    compute tasks ι q = (tasks q).fn Id ι (fun q' _ => compute tasks ι q') :=
+  fixAcc_eq ℭ.wf (fun q recur => (tasks q).fn Id ι recur) q
 
 structure Value {ℭ : BuildConfig}
     (tasks : Tasks ℭ) (ι : ∀ i, ℭ.V i) (q : ℭ.Q) where
@@ -157,7 +171,7 @@ theorem Tasks.freeTheorem {ℭ : BuildConfig}
     (hι : ∀ i, F.rel Eq (ι₁ i) (ι₀ i))
     (hfetch : ∀ q hq, F.rel Eq (fetch₁ q hq) (compute tasks ι₀ q)) :
     F.rel Eq ((tasks q₀).fn κ ι₁ fetch₁) (compute tasks ι₀ q₀) := by
-  conv => rhs; unfold compute
+  conv => rhs; rw [compute_eq]
   exact (tasks q₀).param F fetch₁ _ hι hfetch
 
 end Incremental

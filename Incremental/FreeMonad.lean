@@ -158,7 +158,7 @@ theorem tasksTree_eval_compute (tasks : Tasks ℭ) (q₀ : ℭ.Q)
     FM.evalTree ι (compute tasks ι) (tasksTree ℭ tasks q₀) =
       compute tasks ι q₀ := by
   rw [tasksTree_eval]
-  conv => rhs; unfold compute
+  exact (compute_eq tasks ι q₀).symm
 
 theorem compute_cross (tasks : Tasks ℭ) (q₀ : ℭ.Q)
     (ι ι' : ∀ i, ℭ.V i)

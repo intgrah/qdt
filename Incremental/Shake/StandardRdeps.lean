@@ -102,10 +102,10 @@ theorem closureGo_visited_subset
 termination_by (bound - visited.size, worklist.length)
 decreasing_by
   · simp_wf
-    refine Prod.lex_def.mpr (Or.inl ?_)
+    refine Prod.lex_def.mpr (Or.inr ⟨rfl, ?_⟩)
     omega
   · simp_wf
-    refine Prod.lex_def.mpr (Or.inr ⟨rfl, ?_⟩)
+    refine Prod.lex_def.mpr (Or.inl ?_)
     omega
 
 private theorem rdeps_foldl_new_in_univ
@@ -118,7 +118,6 @@ private theorem rdeps_foldl_new_in_univ
     (motive := fun _ l => ∀ x ∈ l, x ∈ univ)
     hAcc
     (fun i acc' ih => by
-      dsimp only
       split
       · intro x hx
         rcases List.mem_cons.mp hx with rfl | hx
@@ -193,10 +192,10 @@ theorem closureGo_worklist_subset
 termination_by (bound - visited.size, worklist.length)
 decreasing_by
   · simp_wf
-    refine Prod.lex_def.mpr (Or.inl ?_)
+    refine Prod.lex_def.mpr (Or.inr ⟨rfl, ?_⟩)
     omega
   · simp_wf
-    refine Prod.lex_def.mpr (Or.inr ⟨rfl, ?_⟩)
+    refine Prod.lex_def.mpr (Or.inl ?_)
     omega
 
 theorem closureGo_step_closed_aux
@@ -255,7 +254,6 @@ theorem closureGo_step_closed_aux
             ?_ ?_ (by omega)
           · omega
           · intro j acc' ih hj
-            dsimp only
             by_cases hij : j = i
             · subst hij
               have : rdeps[j] = (k0, q') := hieq

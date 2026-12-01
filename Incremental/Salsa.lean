@@ -309,10 +309,10 @@ def traceAction (c : Ctx ℭ H) (hist : Nat → ∀ i, ℭ.V i) (q₀ : ℭ.Q) :
       (∀ p, ¬ Relation.TransGen ℭ.rel p q₀ → (ma s).2.memos.get? p = s.memos.get? p)
   rel_pure {α β R a b} hab s hinv hdeps := by
     refine ⟨hab, hinv, Extends.refl _ _, ?_, ?_, hdeps, fun _ _ => rfl⟩
-    · show s.ins = s.ins ++ _
-      simp [FM.evalTrace_inputs]
-    · show s.deps = s.deps ++ _
-      simp [FM.evalTrace_deps]
+    · change s.ins = s.ins ++ #[]
+      exact Array.append_empty.symm
+    · change s.deps = s.deps ++ #[]
+      exact Array.append_empty.symm
   rel_bind {α₁ α₂ β₁ β₂ R S ma mb ka kb} hma hk s hinv hdeps := by
     have ⟨hR, hinv', hext', hin', hdep', hda', hfp'⟩ := hma s hinv hdeps
     have ⟨hS, hinv'', hext'', hin'', hdep'', hda'', hfp''⟩ := hk _ _ hR (ma s).2 hinv' hda'

@@ -38,13 +38,12 @@ def run (q₀ : ℭ.Q)
     exact (congrArg Prod.fst heq).symm.trans hft
   return ⟨r, this⟩
 
-def fetch (q₀ : ℭ.Q) :
-    StateM (VCache tasks ι₀) (Value tasks ι₀ q₀) := do
-  if let some v := (← get).get? q₀ then return v
-  let v ← run tasks ι₀ q₀ (fun q _ => fetch q)
-  modify (·.insert q₀ v)
-  return v
-termination_by ℭ.wf.wrap q₀
+def fetch : ∀ q₀ : ℭ.Q, StateM (VCache tasks ι₀) (Value tasks ι₀ q₀) :=
+  fixAcc ℭ.wf fun q₀ recur => do
+    if let some v := (← get).get? q₀ then return v
+    let v ← run tasks ι₀ q₀ recur
+    modify (·.insert q₀ v)
+    return v
 
 end LessBusy
 

@@ -2,6 +2,7 @@ module
 
 public import Qdt.Lsp
 public import Qdt.Test
+import Lean.Data.Lsp.Utf16
 
 @[expose] public section
 

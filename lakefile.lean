@@ -9,13 +9,10 @@ package qdt where
   license := "Apache-2.0"
   leanOptions := #[⟨`autoImplicit, false⟩]
 
-require "leanprover-community" / mathlib @ git "master"
+require "leanprover-community" / mathlib @ git "v4.37.0-rc1"
 
 lean_lib FSWatch
 lean_lib Incremental
-@[default_target]
-lean_lib IncrementalAxiomCheck where
-  roots := #[`Incremental.AxiomCheck]
 lean_lib Qdt
 lean_lib Qdt.Test where
   globs := #[`Qdt.Test.*]

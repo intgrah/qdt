@@ -20,8 +20,8 @@ def assert (cond : Bool) (msg : String) : IO Unit := do
   let (result, (_, cache)) ← b.build 30 (b.init ())
   match result with
   | .ok v =>
-    assert (v.val == 832040) s!"fib 30 expected 832040, got {v.val}"
-    assert (cache.size == 31) s!"expected 31 memos, got {cache.size}"
+    FibCancel.assert (v.val == 832040) s!"fib 30 expected 832040, got {v.val}"
+    FibCancel.assert (cache.size == 31) s!"expected 31 memos, got {cache.size}"
   | .error _ => throw (IO.userError "no-cancel run unexpectedly cancelled")
 
 #eval show IO Unit from do
@@ -31,7 +31,7 @@ def assert (cond : Bool) (msg : String) : IO Unit := do
   match result with
   | .ok _ => throw (IO.userError "pre-cancelled run unexpectedly succeeded")
   | .error _ =>
-    assert (cache.size == 0) s!"expected 0 memos before any work, got {cache.size}"
+    FibCancel.assert (cache.size == 0) s!"expected 0 memos before any work, got {cache.size}"
 
 #eval show IO Unit from do
   let cancelRef ← IO.mkRef false
@@ -45,7 +45,7 @@ def assert (cond : Bool) (msg : String) : IO Unit := do
   match result with
   | .ok _ => throw (IO.userError s!"expected cancellation; got success with {count} persists")
   | .error _ =>
-    assert (count == 10) s!"expected cancel after 10 persists; got {count}"
-    assert (cache.size == 10) s!"expected 10 memos preserved; got {cache.size}"
+    FibCancel.assert (count == 10) s!"expected cancel after 10 persists; got {count}"
+    FibCancel.assert (cache.size == 10) s!"expected 10 memos preserved; got {cache.size}"
 
 end Incremental.Test.FibCancel
