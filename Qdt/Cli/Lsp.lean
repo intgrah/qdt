@@ -125,7 +125,6 @@ def buildDiagnostics (text : String) (info : ElabInfo) (sourceMap : SourceMap) :
 def runElabTask (ps : ProjectState) (filepath : FilePath) :
     (ElabInfo × SourceMap) × lspBuild.σ :=
   Id.run <| StateT.run (s := ps.store) do
-    let _ ← lspBuild.run (Key.checkFile filepath)
     elaborateFile lspBuild filepath
 
 def ServerM.updateFileText (file : FilePath) (text : String) : ServerM Unit := do

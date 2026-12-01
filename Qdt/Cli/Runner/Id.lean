@@ -19,10 +19,9 @@ variable {b : Build config (DHashMap InputKey InputVal) tasks Id Id}
 
 def checkModule (inputs : DHashMap InputKey InputVal) (filepath : FilePath) :
     StateM b.σ (Array String) := do
-  let transImports := Id.run (← b.run (Key.transitiveImports filepath))
+  let perFile := Id.run (← b.run (Key.checkModule filepath))
   let mut msgs : Array String := #[]
-  for file in transImports.toList ++ [filepath] do
-    let diags := Id.run (← b.run (Key.checkFile file))
+  for (file, diags) in perFile do
     if diags.isEmpty then continue
     let text := (inputs.get? (.text file)).getD ""
     let (_, sm, _) := Id.run (← b.run (Key.astSourceMap file))

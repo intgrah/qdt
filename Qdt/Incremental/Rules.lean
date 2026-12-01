@@ -95,27 +95,22 @@ partial def topoSort (files : List FilePath) (adj : HashMap FilePath (List FileP
   let (_, sorted) := files.foldl (fun (v, s) f => visit f v s) (HashSet.emptyWithCapacity 0, [])
   sorted.reverse
 
-partial def importedDecls (q₀ : Key)
-    (frontier : List FilePath) (visited : HashSet FilePath)
-    (definedBy : HashMap Name (Array FilePath)) :
-    Task config q₀ (HashMap Name (Array FilePath)) := do
+partial def collectTransitiveImports (q₀ : Key)
+    (frontier : List FilePath) (visited : HashSet FilePath) :
+    Task config q₀ (HashSet FilePath) := do
   match frontier with
-  | [] => return definedBy
+  | [] => return visited
   | path :: rest =>
     if visited.contains path then
-      importedDecls q₀ rest visited definedBy
+      collectTransitiveImports q₀ rest visited
     else
       let visited := visited.insert path
-      let (fdecls, _) ← (Task.fetch (ℭ := config) (q₀ := q₀) (Key.declarationIndex path) sorry : Task config q₀ _)
-      let mut definedBy := definedBy
-      for (name, _) in fdecls.toList do
-        definedBy := definedBy.insert name ((definedBy.getD name #[]).push path)
-      let imps ← (Task.fetch (ℭ := config) (q₀ := q₀) (Key.imports path) sorry : Task config q₀ _)
+      let imports ← (Task.fetch (ℭ := config) (q₀ := q₀) (Key.imports path) sorry : Task config q₀ _)
       let mut frontier := rest
-      for modName in imps do
-        if let some p ← (Task.fetch (ℭ := config) (q₀ := q₀) (Key.moduleFile modName) sorry : Task config q₀ _) then
-          frontier := p :: frontier
-      importedDecls q₀ frontier visited definedBy
+      for modName in imports do
+        if let some importedPath ← (Task.fetch (ℭ := config) (q₀ := q₀) (Key.moduleFile modName) sorry : Task config q₀ _) then
+          frontier := importedPath :: frontier
+      collectTransitiveImports q₀ frontier visited
 
 public def tasks : Tasks config
   | .astSourceMap filepath => do
@@ -150,13 +145,19 @@ public def tasks : Tasks config
     return resolveModule root modName inputFiles
   | .transitiveImports filepath => do
     let imports ← (Task.fetch (ℭ := config) (q₀ := Key.transitiveImports filepath) (Key.imports filepath) sorry : Task config (Key.transitiveImports filepath) _)
-    let mut result : HashSet FilePath := HashSet.emptyWithCapacity 0
+    let mut frontier : List FilePath := []
     for modName in imports do
       if let some path ← (Task.fetch (ℭ := config) (q₀ := Key.transitiveImports filepath) (Key.moduleFile modName) sorry : Task config (Key.transitiveImports filepath) _) then
-        result := result.insert path
-        let subImports ← (Task.fetch (ℭ := config) (q₀ := Key.transitiveImports filepath) (Key.transitiveImports path) sorry : Task config (Key.transitiveImports filepath) _)
-        for p in subImports do
-          result := result.insert p
+        frontier := path :: frontier
+    let result ← collectTransitiveImports (Key.transitiveImports filepath) frontier
+      ((HashSet.emptyWithCapacity 1).insert filepath)
+    return result.erase filepath
+  | .resolveImport filepath name => do
+    let files ← (Task.fetch (ℭ := config) (q₀ := Key.resolveImport filepath name) (Key.transitiveImports filepath) sorry : Task config (Key.resolveImport filepath name) _)
+    let mut result : Array FilePath := #[]
+    for path in files do
+      let (decls, _) ← (Task.fetch (ℭ := config) (q₀ := Key.resolveImport filepath name) (Key.declarationIndex path) sorry : Task config (Key.resolveImport filepath name) _)
+      if decls.contains name then result := result.push path
     return result
   | .declarationIndex filepath => do
     let prog ← (Task.fetch (ℭ := config) (q₀ := Key.declarationIndex filepath) (Key.ast filepath) sorry : Task config (Key.declarationIndex filepath) _)
@@ -217,12 +218,16 @@ public def tasks : Tasks config
     match ← (Task.fetch (ℭ := config) (q₀ := Key.constant filepath name) (Key.lookup filepath name) sorry : Task config (Key.constant filepath name) _) with
     | some res => return some res
     | none =>
-        let transImports ← (Task.fetch (ℭ := config) (q₀ := Key.constant filepath name) (Key.transitiveImports filepath) sorry : Task config (Key.constant filepath name) _)
-        for path in transImports do
-           match ← (Task.fetch (ℭ := config) (q₀ := Key.constant filepath name) (Key.lookup path name) sorry : Task config (Key.constant filepath name) _) with
-           | some res => return some res
-           | none => continue
+        let paths ← (Task.fetch (ℭ := config) (q₀ := Key.constant filepath name) (Key.resolveImport filepath name) sorry : Task config (Key.constant filepath name) _)
+        for path in paths do
+          match ← (Task.fetch (ℭ := config) (q₀ := Key.constant filepath name) (Key.lookup path name) sorry : Task config (Key.constant filepath name) _) with
+          | some res => return some res
+          | none => continue
         return none
+  | .reduction filepath name => do
+    match ← (Task.fetch (ℭ := config) (q₀ := Key.reduction filepath name) (Key.constant filepath name) sorry : Task config (Key.reduction filepath name) _) with
+    | some constant => return constant.reductionInfo?
+    | none => return none
   | .type filepath name => do
     match ← (Task.fetch (ℭ := config) (q₀ := Key.type filepath name) (Key.constant filepath name) sorry : Task config (Key.type filepath name) _) with
     | some constant => return some constant.toConstantInfo
@@ -234,13 +239,16 @@ public def tasks : Tasks config
     let (decls, dupDiags) ← (Task.fetch (ℭ := config) (q₀ := Key.checkFile filepath) (Key.declarationIndex filepath) sorry : Task config (Key.checkFile filepath) _)
     let mut allDiags := parseDiags ++ dupDiags
     let directImports ← (Task.fetch (ℭ := config) (q₀ := Key.checkFile filepath) (Key.imports filepath) sorry : Task config (Key.checkFile filepath) _)
-    let mut seed : List FilePath := []
     for modName in directImports do
       match ← (Task.fetch (ℭ := config) (q₀ := Key.checkFile filepath) (Key.moduleFile modName) sorry : Task config (Key.checkFile filepath) _) with
-      | some p => seed := p :: seed
+      | some _ => pure ()
       | none => allDiags := allDiags.push { path := [], error := .unresolvedImport modName }
-    let definedBy ← importedDecls (Key.checkFile filepath) seed
-      ((HashSet.emptyWithCapacity 1).insert filepath) (HashMap.emptyWithCapacity 0)
+    let transImports ← (Task.fetch (ℭ := config) (q₀ := Key.checkFile filepath) (Key.transitiveImports filepath) sorry : Task config (Key.checkFile filepath) _)
+    let mut definedBy : HashMap Name (Array FilePath) := HashMap.emptyWithCapacity 4096
+    for path in transImports do
+      let (importedIndex, _) ← (Task.fetch (ℭ := config) (q₀ := Key.checkFile filepath) (Key.declarationIndex path) sorry : Task config (Key.checkFile filepath) _)
+      for (name, _) in importedIndex do
+        definedBy := definedBy.insert name ((definedBy.getD name #[]).push path)
     for (name, files) in definedBy.toList do
       if files.size ≥ 2 then
         allDiags := allDiags.push { path := [], error := .duplicateImport name }
@@ -251,6 +259,14 @@ public def tasks : Tasks config
       let info ← (Task.fetch (ℭ := config) (q₀ := Key.checkFile filepath) (Key.lookupInfo filepath name) sorry : Task config (Key.checkFile filepath) _)
       allDiags := allDiags ++ info.diagnostics.map fun d => { d with path := d.path ++ [idx] }
     return allDiags
+  | .checkModule filepath => do
+    let imported ← (Task.fetch (ℭ := config) (q₀ := Key.checkModule filepath) (Key.transitiveImports filepath) sorry : Task config (Key.checkModule filepath) _)
+    let mut result : Array (FilePath × Array Diagnostic) := #[]
+    for file in imported do
+      let diags ← (Task.fetch (ℭ := config) (q₀ := Key.checkModule filepath) (Key.checkFile file) sorry : Task config (Key.checkModule filepath) _)
+      result := result.push (file, diags)
+    let diags ← (Task.fetch (ℭ := config) (q₀ := Key.checkModule filepath) (Key.checkFile filepath) sorry : Task config (Key.checkModule filepath) _)
+    return result.push (filepath, diags)
   | .checkProject => do
       let some inputFiles ← (Task.input (ℭ := config) (q₀ := Key.checkProject) InputKey.inputFiles : Task config Key.checkProject _) | return #[]
       let files := inputFiles.values.eraseDups

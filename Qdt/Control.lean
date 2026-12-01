@@ -59,6 +59,8 @@ structure ElabState where
   sorryId : Nat
   inaccessibleId : Nat := 0
   entryCache : Std.HashMap Name (Option Constant)
+  typeCache : Std.HashMap Name (Option ConstantInfo)
+  reductionCache : Std.HashMap Name (Option ReductionInfo)
   diagnostics : Array Diagnostic := #[]
   hovers : Array HoverInfo := #[]
   metas : Array MetaInfo := #[]
@@ -193,13 +195,51 @@ def fetchConstant (name : Name) : ElabM q₀ (Option Constant) := do
   return result
 
 def fetchConstantInfo (name : Name) : ElabM q₀ (Option ConstantInfo) := do
-  let some e ← fetchConstant q₀ name | return none
-  return some (match e with
-    | .definition info | .opaque info | .axiom info
-    | .recursor info | .constructor info | .inductive info => info.toConstantInfo)
+  let st ← get
+  if let some e := st.localEnv[name]? then
+    return some e.toConstantInfo
+  if let some e := st.pending[name]? then
+    return some e.toConstantInfo
+  if let some result := st.entryCache[name]? then
+    return result.map (·.toConstantInfo)
+  if let some result := st.typeCache[name]? then
+    return result
+  let ctx ← readThe ElabContext
+  let currentDeclName := ctx.currentDecl
+  let inScope ←
+    Task.fetch (ℭ := config) (q₀ := q₀)
+      (Key.declScope ctx.filepath name currentDeclName) sorry
+  if !inScope then
+    modify fun st => { st with entryCache := st.entryCache.insert name none }
+    return none
+  let result ← Task.fetch (ℭ := config) (q₀ := q₀) (Key.type ctx.filepath name) sorry
+  modify fun st => { st with typeCache := st.typeCache.insert name result }
+  return result
+
+def fetchReduction (name : Name) : ElabM q₀ (Option ReductionInfo) := do
+  let st ← get
+  if let some e := st.localEnv[name]? then
+    return e.reductionInfo?
+  if let some e := st.pending[name]? then
+    return e.reductionInfo?
+  if let some result := st.entryCache[name]? then
+    return result.bind (·.reductionInfo?)
+  if let some result := st.reductionCache[name]? then
+    return result
+  let ctx ← readThe ElabContext
+  let currentDeclName := ctx.currentDecl
+  let inScope ←
+    Task.fetch (ℭ := config) (q₀ := q₀)
+      (Key.declScope ctx.filepath name currentDeclName) sorry
+  if !inScope then
+    modify fun st => { st with entryCache := st.entryCache.insert name none }
+    return none
+  let result ← Task.fetch (ℭ := config) (q₀ := q₀) (Key.reduction ctx.filepath name) sorry
+  modify fun st => { st with reductionCache := st.reductionCache.insert name result }
+  return result
 
 def fetchDefinition (name : Name) : ElabM q₀ (Option (Tm 0)) := do
-  let some (.definition info) ← fetchConstant q₀ name | return none
+  let some (.definition info) ← fetchReduction q₀ name | return none
   return some info.tm
 
 def fetchInductive (name : Name) : ElabM q₀ (Option InductiveInfo) := do
@@ -249,6 +289,8 @@ def ElabM.run {α : Type} (ctx : ElabContext) (action : ElabM q₀ α) :
     localEnv := ∅
     sorryId := 0
     entryCache := ∅
+    typeCache := ∅
+    reductionCache := ∅
     metas := #[]
   }
   let (result, st) ← StateT.run (action ctx) state

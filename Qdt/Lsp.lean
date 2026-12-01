@@ -7,7 +7,7 @@ public section
 
 namespace Qdt
 
-open Std (DHashMap)
+open Std (DHashMap HashSet)
 open System (FilePath)
 open Lean (Name)
 open Incremental
@@ -18,19 +18,17 @@ export Frontend (utf8PosToCodepointPos codepointPosToUtf8Pos)
 def elaborateFile
     {tasks : Tasks config} (b : Build config (DHashMap InputKey InputVal) tasks Id Id)
     (filepath : FilePath) : StateM b.σ (ElabInfo × SourceMap) := do
-  let (_, sourceMap, astDiags) ← b.run (Key.astSourceMap filepath)
-  let (declIndex, dupDiags) ← b.run (Key.declarationIndex filepath)
-  let mut combinedInfo : ElabInfo := 1
+  let (_, sourceMap, _) ← b.run (Key.astSourceMap filepath)
+  let (declIndex, _) ← b.run (Key.declarationIndex filepath)
+  let diagnostics ← b.run (Key.checkFile filepath)
+  let mut hovers : Array HoverInfo := #[]
+  let mut seenIdx : HashSet Nat := HashSet.emptyWithCapacity declIndex.size
   for (name, idx) in declIndex.toList do
+    if seenIdx.contains idx then continue
+    seenIdx := seenIdx.insert idx
     let info : config.R _ ← b.run (Key.lookupInfo filepath name)
-    let info : ElabInfo :=
-      { info with
-        diagnostics := info.diagnostics.map fun d => { d with path := d.path ++ [idx] }
-        hovers := info.hovers.map fun h => { h with path := h.path ++ [idx] } }
-    combinedInfo := combinedInfo * info
-  let allDiags := astDiags ++ dupDiags ++ combinedInfo.diagnostics
-  combinedInfo := { combinedInfo with diagnostics := allDiags }
-  return (combinedInfo, sourceMap)
+    hovers := hovers ++ info.hovers.map fun h => { h with path := h.path ++ [idx] }
+  return (⟨diagnostics, hovers⟩, sourceMap)
 
 def lookupHoverAtPosition (sourceMap : SourceMap) (info : ElabInfo)
     (codepointPos : Nat) : Option (HoverContent × List Name × Span) := Id.run do

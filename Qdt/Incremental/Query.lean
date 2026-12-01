@@ -31,6 +31,16 @@ abbrev InputVal : InputKey → Type
 
 abbrev InputV := Option ∘ InputVal
 
+inductive ReductionInfo : Type
+  | definition (info : DefinitionInfo)
+  | recursor (info : RecursorInfo)
+deriving Repr, Hashable
+
+def Constant.reductionInfo? : Constant → Option ReductionInfo
+  | .definition info => some (.definition info)
+  | .recursor info => some (.recursor info)
+  | _ => none
+
 inductive Key : Type
   | astSourceMap (filepath : FilePath)
   | ast (filepath : FilePath)
@@ -44,11 +54,14 @@ inductive Key : Type
   | lookup (filepath : FilePath) (name : Name)
   | lookupInfo (filepath : FilePath) (name : Name)
   | constant (filepath : FilePath) (name : Name)
+  | reduction (filepath : FilePath) (name : Name)
   | transitiveImports (filepath : FilePath)
+  | resolveImport (filepath : FilePath) (name : Name)
   | type (filepath : FilePath) (name : Name)
   | moduleFile (modName : Name)
   | eval (filepath : FilePath) (name : Name) (univs : List Universe)
   | checkFile (filepath : FilePath)
+  | checkModule (filepath : FilePath)
   | checkProject
 deriving DecidableEq, Repr, Inhabited, Hashable
 
@@ -65,11 +78,14 @@ def Key.tag : Key → String
   | .lookup _ _ => "lookup"
   | .lookupInfo _ _ => "lookupInfo"
   | .constant _ _ => "constant"
+  | .reduction _ _ => "reduction"
   | .transitiveImports _ => "transitiveImports"
+  | .resolveImport _ _ => "resolveImport"
   | .type _ _ => "type"
   | .eval _ _ _ => "eval"
   | .moduleFile _ => "moduleFile"
   | .checkFile _ => "checkFile"
+  | .checkModule _ => "checkModule"
   | .checkProject => "checkProject"
 
 def Key.display : Key → String
@@ -85,11 +101,14 @@ def Key.display : Key → String
   | .lookup p n => s!"lookup:{p}:{n}"
   | .lookupInfo p n => s!"lookupInfo:{p}:{n}"
   | .constant p n => s!"constant:{p}:{n}"
+  | .reduction p n => s!"reduction:{p}:{n}"
   | .transitiveImports p => s!"transitiveImports:{p}"
+  | .resolveImport p n => s!"resolveImport:{p}:{n}"
   | .type p n => s!"type:{p}:{n}"
   | .eval p n us => s!"eval:{p}:{n}:{us}"
   | .moduleFile m => s!"moduleFile:{m}"
   | .checkFile p => s!"checkFile:{p}"
+  | .checkModule p => s!"checkModule:{p}"
   | .checkProject => "checkProject"
 
 def InputKey.display : InputKey → String
@@ -111,11 +130,14 @@ abbrev Val : Key → Type
   | .lookup _ _ => Option Constant
   | .lookupInfo _ _ => ElabInfo
   | .constant _ _ => Option Constant
+  | .reduction _ _ => Option ReductionInfo
   | .transitiveImports _ => HashSet FilePath
+  | .resolveImport _ _ => Array FilePath
   | .type _ _ => Option ConstantInfo
   | .eval _ _ _ => Option (VTm 0)
   | .moduleFile _ => Option FilePath
   | .checkFile _ => Array Diagnostic
+  | .checkModule _ => Array (FilePath × Array Diagnostic)
   | .checkProject => Array Diagnostic
 
 instance {κ α} [BEq κ] [Hashable κ] [Hashable α] : Hashable (HashMap κ α) where

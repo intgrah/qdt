@@ -46,19 +46,9 @@ def traceBuild : Build config Input tasks (Trace.TraceT Key BaseIO) Id :=
 
 def traceOnce (store : traceBuild.σ) (file : FilePath) :
     BaseIO (Array (FilePath × Array Diagnostic) × traceBuild.σ × Trace.Forest Key) := do
-  let ((transImports, store₁), forestImports) ←
-    Trace.run (StateT.run (s := store) (traceBuild.run (Key.transitiveImports file)))
-  let mut store := store₁
-  let mut forests := forestImports
-  let mut perFile : Array (FilePath × Array Diagnostic) := #[]
-  for f in transImports.toList ++ [file] do
-    let ((diags, store'), forest) ←
-      Trace.run (StateT.run (s := store) (traceBuild.run (Key.checkFile f)))
-    let diags : Array Diagnostic := diags
-    store := store'
-    forests := forests ++ forest
-    perFile := perFile.push (f, diags)
-  return (perFile, store, forests)
+  let ((perFile, store), forest) ←
+    Trace.run (StateT.run (s := store) (traceBuild.run (Key.checkModule file)))
+  return (perFile, store, forest)
 
 def reportOnce (root entry : FilePath) (perFile : Array (FilePath × Array Diagnostic))
     (forest : Trace.Forest Key) : IO Unit := do

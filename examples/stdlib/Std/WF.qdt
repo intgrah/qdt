@@ -8,7 +8,7 @@ inductive W.{u, v} {α : Type u} (β : α → Type v) : Type (max u v) where
 
 inductive Acc.{u, v} {α : Type u} (r : α → α → Type v) : α → Type (max u v) where
   | intro (x : α) (h : (y : α) → r y x → Acc r y) : Acc r x
-
+ 
 def Acc.inv.{u, v}
     {α : Type u} {r : α → α → Type v} {x y : α} (h₁ : Acc r x) (h₂ : r y x) :
     Acc r y :=

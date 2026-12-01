@@ -30,11 +30,8 @@ partial def doEl {n} : VTm n → ElabM q₀ (VTy n)
 partial def Tm.eval {n c} : Tm c → SemM q₀ n c (VTm n)
   | .u' i => return .u' i
   | .var i => return (← read).get i
-  | .const name us => do
-    match ← fetchConstant q₀ name with
-    | some (.definition _) => return .glued ⟨.const name us, .nil⟩ (.const name us)
-    | some _ => return .neutral ⟨.const name us, .nil⟩
-    | none => return .neutral ⟨.const name us, .nil⟩
+  | .const name us =>
+    return .glued ⟨.const name us, .nil⟩ (.const name us)
   | .lam x bi a body => return .lam x bi (← a.eval) ⟨← read, body⟩
   | .app fn arg => do (← fn.eval).app (← arg.eval)
   | .pi' x bi a b => return .pi' x bi (← a.eval) ⟨← read, b⟩
@@ -74,7 +71,7 @@ partial def deltaReductionOf {n} (name : Name) (us : List Universe) (info : Defi
 partial def deltaReduction {n} (name : Name) (us : List Universe) : ElabM q₀ (Option (VTm n)) := do
   if let some v := (← get).deltaCache[(name, us)]? then
     return some (VTm.weaken (Nat.zero_le n) v)
-  let some (.definition info) ← fetchConstant q₀ name | return none
+  let some (.definition info) ← fetchReduction q₀ name | return none
   some <$> deltaReductionOf name us info
 
 
@@ -102,7 +99,7 @@ partial def constWhnf {n} (name : Name) (us : List Universe) (sp : Spine n) :
     ElabM q₀ (VTm n) := do
   if let some v := (← get).deltaCache[(name, us)]? then
     return ← (← applySpine sp (VTm.weaken (Nat.zero_le n) v)).whnf
-  match ← fetchConstant q₀ name with
+  match ← fetchReduction q₀ name with
   | some (.definition info) => (← applySpine sp (← deltaReductionOf name us info)).whnf
   | some (.recursor info) =>
     match ← iotaReductionOf info ⟨.const name us, sp⟩ with
@@ -130,7 +127,7 @@ partial def betaReduction {n} (clos : ClosTm n) (arg : VTm n) : ElabM q₀ (VTm 
 
 partial def iotaReduction {n} (ne : Neutral n) : ElabM q₀ (Option (VTm n)) := do
   let ⟨.const recName _, _⟩ := ne | return none
-  let some info ← fetchRecursor q₀ recName | return none
+  let some (.recursor info) ← fetchReduction q₀ recName | return none
   iotaReductionOf info ne
 
 partial def iotaReductionOf {n} (info : RecursorInfo) (ne : Neutral n) :
