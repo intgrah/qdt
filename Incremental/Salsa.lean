@@ -217,7 +217,7 @@ theorem Extends.trans {revision : Nat} {m₁ m₂ m₃ : Memos ℭ H}
 theorem get?_insert_ne {M : Memos ℭ H} {q₀ p : ℭ.Q} (nm : Memo ℭ H q₀) (h : q₀ ≠ p) :
     (M.insert q₀ nm).get? p = M.get? p := by
   rw [DHashMap.get?_insert]
-  exact dif_neg (by simpa using h)
+  exact dite_eq_right (by simpa using h)
 
 theorem insert_field {q₀ : ℭ.Q} {M : Memos ℭ H} {nm : Memo ℭ H q₀}
     {P : ∀ q, Memo ℭ H q → Prop} (hnm : P q₀ nm)
@@ -414,10 +414,10 @@ theorem verifyDeps_footprint (c : Ctx ℭ H) (hist : Nat → ∀ i, ℭ.V i) (q�
          | none => (false, (fetchRec q' hq' memos).2)) := rfl
     rw [e1]; simp only [hm']
     by_cases hcheck : m'.verifiedAt == c.revision ∧ m'.changedAt ≤ V
-    · rw [if_pos hcheck,
+    · rw [ite_eq_left hcheck,
         ih (fetchRec q' hq' memos).2 hinv1 p (fun dep hd => hp dep (List.mem_cons_of_mem _ hd))]
       exact hs1
-    · rw [if_neg hcheck]; exact hs1
+    · rw [ite_eq_right hcheck]; exact hs1
 
 theorem verifyDeps_spec (c : Ctx ℭ H) (hist : Nat → ∀ i, ℭ.V i) (q₀ : ℭ.Q)
     (fetchRec : ∀ q', ℭ.rel q' q₀ → StateM (Memos ℭ H) (ℭ.R q'))
@@ -449,7 +449,7 @@ theorem verifyDeps_spec (c : Ctx ℭ H) (hist : Nat → ∀ i, ℭ.V i) (q₀ : 
          | none => (false, (fetchRec q' hq' memos).2)) := rfl
     rw [e1]; simp only [hm']
     by_cases hcheck : m'.verifiedAt == c.revision ∧ m'.changedAt ≤ V
-    · rw [if_pos hcheck]
+    · rw [ite_eq_left hcheck]
       have hcrossRest : ∀ dep ∈ rest, CrossAt c hist V dep.q (fetchRec q' hq' memos).2 :=
         fun dep hd => crossAt_extends hext1 hV (hcross dep (List.mem_cons_of_mem _ hd))
       have ⟨hinvR, hextR, htrueR⟩ := ih (fetchRec q' hq' memos).2 hinv1 hcrossRest
@@ -467,7 +467,7 @@ theorem verifyDeps_spec (c : Ctx ℭ H) (hist : Nat → ∀ i, ℭ.V i) (q₀ : 
         · have ⟨mf, hmf, _, hverf⟩ := hextR q' m' hm'
           exact ⟨mf, hmf, hverf (by simpa using hcheck.1)⟩
         · exact (htrueR htrue).2 dep hd
-    · rw [if_neg hcheck]
+    · rw [ite_eq_right hcheck]
       exact ⟨hinv1, hext1, fun htrue => absurd htrue (by simp)⟩
 
 theorem initInv (hR : ∀ q, ℭ.R q ↪ H) (tasks : Tasks ℭ) (ι₀ : ∀ i, ℭ.V i) :
@@ -493,28 +493,28 @@ theorem setInv (hR : ∀ q, ℭ.R q ↪ H) (tasks : Tasks ℭ) (ι₀ ι₀' : �
       (fun t => if t ≤ revision then hist t else ι₀')
       memos := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [if_neg (by omega)]
+  · rw [ite_eq_right (by omega)]
   · intro i' t h1 h2
     by_cases hi : i' = i
     · subst hi
       rw [HashMap.getD_insert_self] at h1
-      rw [if_neg (by omega)]
+      rw [ite_eq_right (by omega)]
     · rw [HashMap.getD_insert] at h1
       split_ifs at h1 with hbeq
       · exact absurd (LawfulBEq.eq_of_beq hbeq).symm hi
       · by_cases ht : t ≤ revision
-        · rw [if_pos ht, h.histStable i' t h1 (by omega), hne i' hi]
-        · rw [if_neg ht]
+        · rw [ite_eq_left ht, h.histStable i' t h1 (by omega), hne i' hi]
+        · rw [ite_eq_right ht]
   · intro q m hm; exact ⟨(h.bounds q m hm).1, Nat.le_succ_of_le (h.bounds q m hm).2⟩
   · intro q m hm; exact h.hashOk q m hm
   · intro q m hm
-    rw [if_pos (h.bounds q m hm).2]; exact h.value q m hm
+    rw [ite_eq_left (h.bounds q m hm).2]; exact h.value q m hm
   · intro q m hm
-    rw [if_pos (h.bounds q m hm).2]; exact h.traceIn q m hm
+    rw [ite_eq_left (h.bounds q m hm).2]; exact h.traceIn q m hm
   · intro q m hm
-    rw [if_pos (h.bounds q m hm).2]; exact h.traceDep q m hm
+    rw [ite_eq_left (h.bounds q m hm).2]; exact h.traceDep q m hm
   · intro q m hm dep hdep
-    rw [if_pos (h.bounds q m hm).2]; exact h.cross q m hm dep hdep
+    rw [ite_eq_left (h.bounds q m hm).2]; exact h.cross q m hm dep hdep
 
 section
 
@@ -605,11 +605,11 @@ theorem insertReExec_spec (c : Ctx ℭ H) (hist : Nat → ∀ i, ℭ.V i) (q₀ 
           then mp.changedAt else c.revision := by rw [hcae, hp]
       by_cases hbd : c.hR q₀ (reExec c q₀ fetchRec memos).1.1 == mp.hash
       · refine Or.inl ⟨?_, ?_⟩
-        · show ca = mp.changedAt; rw [hcaeq, if_pos hbd]
+        · show ca = mp.changedAt; rw [hcaeq, ite_eq_left hbd]
         · show (reExec c q₀ fetchRec memos).1.1 = mp.value
           exact (c.hR q₀).injective ((eq_of_beq hbd).trans (hinvM.hashOk q₀ mp hp))
       · refine Or.inr ?_
-        have hcarev : ca = c.revision := by rw [hcaeq, if_neg hbd]
+        have hcarev : ca = c.revision := by rw [hcaeq, ite_eq_right hbd]
         exact Nat.le_of_eq hcarev.symm
     · exact ⟨mp, by rw [hstate, get?_insert_ne _ hpq]; exact hp, Or.inl ⟨rfl, rfl⟩, id⟩
   · intro p hpt hpne
@@ -636,17 +636,17 @@ theorem fetch_spec (c : Ctx ℭ H) (hist : Nat → ∀ i, ℭ.V i) :
     split
     next m hget =>
       by_cases hvereq : m.verifiedAt == c.revision
-      · rw [if_pos hvereq]
+      · rw [ite_eq_left hvereq]
         have hmv : m.verifiedAt = c.revision := by simpa using hvereq
         refine ⟨h, Extends.refl _ _, ?_, fun _ _ _ => rfl, m, hget, hmv, rfl⟩
         rw [h.value q₀ m hget, hmv]
-      · rw [if_neg hvereq]
+      · rw [ite_eq_right hvereq]
         have hfoot : ∀ p, ¬ Relation.TransGen ℭ.rel p q₀ →
             ∀ dep ∈ m.queryDeps.toList, ¬ Relation.TransGen ℭ.rel p dep.q ∧ p ≠ dep.q :=
           fun p hpt dep _ => ⟨fun ht => hpt (ht.tail dep.rel),
             fun he => hpt (he ▸ Relation.TransGen.single dep.rel)⟩
         by_cases hclean : inputsClean c m.verifiedAt m.inputDeps
-        · rw [if_pos hclean]
+        · rw [ite_eq_left hclean]
           have hVlt : m.verifiedAt < c.revision :=
             Nat.lt_of_le_of_ne (h.bounds q₀ m hget).2 (by simpa using hvereq)
           have hcrossDeps : ∀ dep ∈ m.queryDeps.toList,
@@ -661,7 +661,7 @@ theorem fetch_spec (c : Ctx ℭ H) (hist : Nat → ∀ i, ℭ.V i) :
             (hfootS q₀ (hfoot q₀ (transGen_irrefl q₀))).trans hget
           by_cases hok : (verifyDeps c q₀ m.verifiedAt (fun q' _hq => fetch c q')
               m.queryDeps.toList memos).1 = true
-          · rw [if_pos hok]
+          · rw [ite_eq_left hok]
             have ⟨htrans, hdepsR⟩ := htrueS hok
             have hInAgree : ∀ p ∈ FM.evalTrace_inputs (hist m.verifiedAt)
                 (compute c.tasks (hist m.verifiedAt)) (tasksTree ℭ c.tasks q₀),
@@ -731,12 +731,12 @@ theorem fetch_spec (c : Ctx ℭ H) (hist : Nat → ∀ i, ℭ.V i) :
             · intro p hpt hpne
               rw [get?_insert_ne _ (Ne.symm hpne)]
               exact hfootS p (hfoot p hpt)
-          · rw [if_neg hok]
+          · rw [ite_eq_right hok]
             have ⟨hi, he, hv, hfp, hm⟩ := insertReExec_spec c hist q₀ (fun q' _hq => fetch c q')
               hfr _ hinvS
             exact ⟨hi, Extends.trans hextS he, hv,
               fun p hpt hpne => (hfp p hpt hpne).trans (hfootS p (hfoot p hpt)), hm⟩
-        · rw [if_neg hclean]
+        · rw [ite_eq_right hclean]
           exact insertReExec_spec c hist q₀ (fun q' _hq => fetch c q') hfr memos h
     · exact insertReExec_spec c hist q₀ (fun q' _hq => fetch c q') hfr memos h
 

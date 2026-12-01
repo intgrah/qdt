@@ -220,7 +220,7 @@ theorem closureGo_step_closed_aux
       have hStepEq : closureGo rdeps bound (k0 :: rest) visited hv =
           closureGo rdeps bound rest visited hv := by
         conv_lhs => unfold closureGo
-        rw [if_pos hcontains]
+        rw [ite_eq_left hcontains]
       have hInv' : ∀ k ∈ visited, ∀ q', (k, q') ∈ rdeps → q' ∈ visited ∨ q' ∈ rest :=
         fun k hk q' hedge => (hInv k hk q' hedge).elim Or.inl fun h =>
           (List.mem_cons.mp h).elim (· ▸ Or.inl hk0InVis) Or.inr
@@ -258,7 +258,7 @@ theorem closureGo_step_closed_aux
             · subst hij
               have : rdeps[j] = (k0, q') := hieq
               rw [this]
-              simp only [BEq.refl, if_true, List.mem_cons, true_or]
+              simp only [BEq.refl, ite_true, List.mem_cons, true_or]
             · have hji : j > i := by omega
               have := ih hji
               split
@@ -277,7 +277,7 @@ theorem closureGo_step_closed_aux
         have hStepEq : closureGo rdeps bound (k0 :: rest) visited hv =
             closureGo rdeps bound (new ++ rest) (visited.push k0) hv' := by
           conv_lhs => unfold closureGo
-          rw [if_neg hcontains, dif_pos hsize]
+          rw [ite_eq_right hcontains, dite_eq_left hsize]
         rw [hStepEq] at hk ⊢
         exact closureGo_step_closed_aux rdeps univ bound hBound hRdepsInUniv (new ++ rest)
           (visited.push k0) hv' hNewWorkInUniv hVisInUniv' hVisNodup' hInv' k hk q' hedge
@@ -378,7 +378,7 @@ theorem mem_seedOf (rdeps : Array (ℭ.I × ℭ.Q)) (i : ℭ.I) (q : ℭ.Q) :
       · subst hjj
         have : rdeps[j'] = (i, q) := hieq
         rw [this]
-        simp only [BEq.refl, if_true, Array.mem_push_self]
+        simp only [BEq.refl, ite_true, Array.mem_push_self]
       · have hji : j' > j := by omega
         have := ih hji
         split

@@ -65,7 +65,7 @@ theorem dominates_complete : ∀ (b a : Atom),
     · exfalso
       have := h (fun k => if k = i then kb + 1 else 0)
       have hji : ¬ j = i := hij
-      simp only [eval, ↓reduceIte, if_neg hji] at this
+      simp only [eval, ↓reduceIte, ite_eq_right hji] at this
       omega
 
 theorem dominates_iff (b a : Atom) :
@@ -160,7 +160,7 @@ theorem extract_dominator : ∀ (a : Atom) (B : List Atom),
     let C := (B.map (eval (fun _ => 0))).foldr Nat.max 0
     let N := C + ka + 1
     let θ_N : Valuation := fun j => if j = i then N else 0
-    have hθi : θ_N i = N := if_pos rfl
+    have hθi : θ_N i = N := ite_eq_left rfl
     have hKey : N + ka ≤ (B.map (eval θ_N)).foldr Nat.max 0 := hθi ▸ h θ_N
     rcases NF.le_foldr_max_iff hKey with hzero | ⟨y, hymem, hyle⟩
     · exact absurd hzero (by show C + ka + 1 + ka ≠ 0; omega)
@@ -177,7 +177,7 @@ theorem extract_dominator : ∀ (a : Atom) (B : List Atom),
         show θ j + ka ≤ θ j + kb
         rw [hθi] at hbeq
         omega
-      · have : θ_N j = 0 := if_neg hji
+      · have : θ_N j = 0 := ite_eq_right hji
         rw [this] at hbeq
         omega
 
